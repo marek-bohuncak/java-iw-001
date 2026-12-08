@@ -40,8 +40,7 @@ public class MaintenanceService {
 
         if (totalHours > 0 && totalHours % interval == 0) {
             maintenanceRepository.insert(asset.getId(), MaintenanceType.ENGINE_OIL_CHANGE, totalHours);
-            asset.setStatus(AssetStatus.MAINTENANCE);
-            assetRepository.update(asset);
+            assetRepository.updateStatus(asset.getId(), AssetStatus.MAINTENANCE);
             log.info("Scheduled oil change for asset {} at {} h", asset.getSerialNumber(), totalHours);
         }
     }
@@ -53,7 +52,13 @@ public class MaintenanceService {
     public void scanFleet() {
         List<MaintenanceTask> openTasks = maintenanceRepository.findOpen();
         for (Asset asset : assetRepository.findAll()) {
-            boolean hasOpenTask = openTasks.stream().anyMatch(t -> t.assetId() == asset.getId());
+            boolean hasOpenTask = false;
+            for (MaintenanceTask task : openTasks) {
+                if (task.assetId() == asset.getId()) {
+                    hasOpenTask = true;
+                    break;
+                }
+            }
             if (!hasOpenTask && isOverdue(asset)) {
                 maintenanceRepository.insert(asset.getId(), MaintenanceType.ENGINE_OIL_CHANGE, asset.getTotalEngineHours());
                 log.info("Scan scheduled overdue oil change for asset {}", asset.getSerialNumber());
@@ -73,9 +78,7 @@ public class MaintenanceService {
         MaintenanceTask task = maintenanceRepository.findById(taskId).get();
         maintenanceRepository.markCompleted(taskId);
 
-        Asset asset = assetRepository.findById(task.assetId()).get();
-        asset.setStatus(AssetStatus.ACTIVE);
-        assetRepository.update(asset);
+        assetRepository.updateStatus(task.assetId(), AssetStatus.ACTIVE);
         return task;
     }
 

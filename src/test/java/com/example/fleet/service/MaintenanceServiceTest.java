@@ -16,7 +16,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -44,7 +43,7 @@ class MaintenanceServiceTest {
         maintenanceService.checkServiceDue(asset);
 
         verify(maintenanceRepository).insert(1L, MaintenanceType.ENGINE_OIL_CHANGE, 250.0);
-        assertThat(asset.getStatus()).isEqualTo(AssetStatus.MAINTENANCE);
+        verify(assetRepository).updateStatus(1L, AssetStatus.MAINTENANCE);
     }
 
     @Test
@@ -83,15 +82,12 @@ class MaintenanceServiceTest {
 
     @Test
     void completingTaskPutsAssetBackIntoOperation() {
-        Asset asset = asset(1L, 250.0);
-        asset.setStatus(AssetStatus.MAINTENANCE);
         when(maintenanceRepository.findById(10L)).thenReturn(Optional.of(openTask(1L)));
-        when(assetRepository.findById(1L)).thenReturn(Optional.of(asset));
 
         maintenanceService.completeTask(10L);
 
         verify(maintenanceRepository).markCompleted(10L);
-        assertThat(asset.getStatus()).isEqualTo(AssetStatus.ACTIVE);
+        verify(assetRepository).updateStatus(1L, AssetStatus.ACTIVE);
     }
 
     private static Asset asset(Long id, double totalHours) {

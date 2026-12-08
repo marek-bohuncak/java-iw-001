@@ -37,8 +37,8 @@ public class TelematicsIngestionService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unknown asset " + event.serialNumber()));
 
-        LocalDateTime startedAt = LocalDateTime.ofEpochSecond(event.startedAt(), 0, ZoneOffset.UTC);
-        LocalDateTime endedAt = LocalDateTime.ofEpochSecond(event.endedAt(), 0, ZoneOffset.UTC);
+        LocalDateTime startedAt = LocalDateTime.ofEpochSecond(event.startedAtEpochMillis(), 0, ZoneOffset.UTC);
+        LocalDateTime endedAt = LocalDateTime.ofEpochSecond(event.endedAtEpochMillis(), 0, ZoneOffset.UTC);
 
         utilizationService.recordUtilization(asset.getId(), new UtilizationRequest(
                 event.operatorName(), startedAt, endedAt, event.idleMinutes(), event.fuelUsedLiters()));

@@ -42,11 +42,11 @@ public class TelematicsListener {
     private TelematicsIngestionService ingestionService;
 
     @Value("${aws.sqs.utilization-queue}")
-    private String queueName;
+    private String telematicsQueue;
 
     @Scheduled(fixedDelayString = "${fleet.telematics.poll-ms}")
     public void poll() {
-        String queueUrl = sqsClient.getQueueUrl(r -> r.queueName(queueName)).queueUrl();
+        String queueUrl = sqsClient.getQueueUrl(r -> r.queueName(telematicsQueue)).queueUrl();
         List<Message> messages = sqsClient.receiveMessage(r -> r.queueUrl(queueUrl).maxNumberOfMessages(10)).messages();
         if (messages.isEmpty()) {
             return;

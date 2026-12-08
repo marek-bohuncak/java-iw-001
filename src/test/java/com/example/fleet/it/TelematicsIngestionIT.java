@@ -67,7 +67,7 @@ class TelematicsIngestionIT {
         String queueUrl = sqs().getQueueUrl(r -> r.queueName(QUEUE)).queueUrl();
         sqs().sendMessage(r -> r.queueUrl(queueUrl).messageBody("""
                 {"eventId":"evt-it-1","serialNumber":"TLM-0001","operatorName":"J. Doe",
-                 "startedAt":1772431200,"endedAt":1772460000,"idleMinutes":20,"fuelUsedLiters":190.0}
+                 "startedAtEpochMillis":1772431200,"endedAtEpochMillis":1772460000,"idleMinutes":20,"fuelUsedLiters":190.0}
                 """));
 
         Thread.sleep(3000);

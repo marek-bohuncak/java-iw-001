@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 class TelematicsListenerTest {
 
     private static final String EVENT = """
-            {"eventId":"evt-1","serialNumber":"SN-1","operatorName":"J. Doe","startedAt":1772431200,"endedAt":1772460000,"idleMinutes":20,"fuelUsedLiters":190.0}
+            {"eventId":"evt-1","serialNumber":"SN-1","operatorName":"J. Doe","startedAtEpochMillis":1772431200,"endedAtEpochMillis":1772460000,"idleMinutes":20,"fuelUsedLiters":190.0}
             """;
 
     @Mock
@@ -46,7 +46,7 @@ class TelematicsListenerTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(listener, "jsonMapper", JsonMapper.builder().build());
-        ReflectionTestUtils.setField(listener, "queueName", "test-queue");
+        ReflectionTestUtils.setField(listener, "telematicsQueue", "test-queue");
         when(sqsClient.getQueueUrl(any(Consumer.class)))
                 .thenReturn(GetQueueUrlResponse.builder().queueUrl("http://sqs/test-queue").build());
     }

@@ -37,6 +37,8 @@ public class Asset implements Serializable {
 
     private Double totalEngineHours = 0.0;
 
+    private Integer serviceIntervalHours;
+
     private Integer version;
 
     private LocalDateTime createdAt;
@@ -113,6 +115,14 @@ public class Asset implements Serializable {
 
     public void setTotalEngineHours(Double totalEngineHours) {
         this.totalEngineHours = totalEngineHours;
+    }
+
+    public Integer getServiceIntervalHours() {
+        return serviceIntervalHours;
+    }
+
+    public void setServiceIntervalHours(Integer serviceIntervalHours) {
+        this.serviceIntervalHours = serviceIntervalHours;
     }
 
     public Integer getVersion() {

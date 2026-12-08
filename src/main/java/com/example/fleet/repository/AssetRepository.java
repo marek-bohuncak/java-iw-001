@@ -87,6 +87,14 @@ public class AssetRepository {
                 .execute();
     }
 
+    public void updateStatus(Long id, AssetStatus status) {
+        dsl.update(ASSET)
+                .set(ASSET.STATUS, status.name())
+                .set(ASSET.UPDATED_AT, LocalDateTime.now())
+                .where(ASSET.ID.eq(id))
+                .execute();
+    }
+
     public void updateSite(Long id, Long siteId) {
         dsl.update(ASSET)
                 .set(ASSET.SITE_ID, siteId)
@@ -114,6 +122,7 @@ public class AssetRepository {
         asset.setSiteId(r.getSiteId());
         asset.setHourlyRate(r.getHourlyRate());
         asset.setTotalEngineHours(r.getTotalEngineHours());
+        asset.setServiceIntervalHours(r.getServiceIntervalHours());
         asset.setVersion(r.getVersion());
         asset.setCreatedAt(r.getCreatedAt());
         asset.setUpdatedAt(r.getUpdatedAt());

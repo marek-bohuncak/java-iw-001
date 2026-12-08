@@ -53,6 +53,9 @@ fleet:
     url-validity-days: 7
   site-cache:
     refresh-ms: 60000
+  maintenance:
+    scan-cron: "0 */5 * * * *"
+    job-sheet-dir: /var/fleet/job-sheets
 
 logging:
   level:

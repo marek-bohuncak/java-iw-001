@@ -34,6 +34,9 @@ public class UtilizationService {
     @Autowired
     private SiteCache siteCache;
 
+    @Autowired
+    private MaintenanceService maintenanceService;
+
     @Transactional
     public UtilizationRecord recordUtilization(Long assetId, UtilizationRequest request) {
         Asset asset = assetRepository.findById(assetId)
@@ -54,6 +57,7 @@ public class UtilizationService {
         // keep the running total on the asset up to date
         asset.setTotalEngineHours(asset.getTotalEngineHours() + hours);
         assetRepository.updateEngineHours(assetId, asset.getTotalEngineHours());
+        maintenanceService.checkServiceDue(asset);
 
         eventPublisher.publishUtilizationRecorded(asset, saved);
         return saved;

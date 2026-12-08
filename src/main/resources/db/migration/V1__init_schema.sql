@@ -16,6 +16,7 @@ CREATE TABLE asset (
     site_id             BIGINT REFERENCES site (id),
     hourly_rate         DOUBLE PRECISION,
     total_engine_hours  DOUBLE PRECISION NOT NULL DEFAULT 0,
+    service_interval_hours INT       NOT NULL DEFAULT 250,
     version             INT          NOT NULL DEFAULT 0,
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP

@@ -114,6 +114,7 @@ public class AssetRepository {
         asset.setSiteId(r.getSiteId());
         asset.setHourlyRate(r.getHourlyRate());
         asset.setTotalEngineHours(r.getTotalEngineHours());
+        asset.setServiceIntervalHours(r.getServiceIntervalHours());
         asset.setVersion(r.getVersion());
         asset.setCreatedAt(r.getCreatedAt());
         asset.setUpdatedAt(r.getUpdatedAt());

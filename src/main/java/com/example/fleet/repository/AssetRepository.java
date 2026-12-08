@@ -95,6 +95,13 @@ public class AssetRepository {
                 .execute();
     }
 
+    public void updateLastSeen(Long id, LocalDateTime lastSeenAt) {
+        dsl.update(ASSET)
+                .set(ASSET.LAST_SEEN_AT, lastSeenAt)
+                .where(ASSET.ID.eq(id))
+                .execute();
+    }
+
     public int countBySite(Long siteId) {
         return dsl.fetchCount(ASSET, ASSET.SITE_ID.eq(siteId));
     }

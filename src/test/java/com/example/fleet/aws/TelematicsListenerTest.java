@@ -1,0 +1,97 @@
+package com.example.fleet.aws;
+
+import com.example.fleet.domain.TelematicsEvent;
+import com.example.fleet.service.TelematicsIngestionService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.sqs.model.GetQueueUrlResponse;
+import software.amazon.awssdk.services.sqs.model.Message;
+import software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.function.Consumer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@SuppressWarnings("unchecked")
+class TelematicsListenerTest {
+
+    private static final String EVENT = """
+            {"eventId":"evt-1","serialNumber":"SN-1","operatorName":"J. Doe","startedAt":1772431200,"endedAt":1772460000,"idleMinutes":20,"fuelUsedLiters":190.0}
+            """;
+
+    @Mock
+    private SqsClient sqsClient;
+
+    @Mock
+    private TelematicsIngestionService ingestionService;
+
+    @InjectMocks
+    private TelematicsListener listener;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(listener, "jsonMapper", JsonMapper.builder().build());
+        ReflectionTestUtils.setField(listener, "queueName", "test-queue");
+        when(sqsClient.getQueueUrl(any(Consumer.class)))
+                .thenReturn(GetQueueUrlResponse.builder().queueUrl("http://sqs/test-queue").build());
+    }
+
+    @Test
+    void ingestsEventAndAcknowledgesBatch() {
+        receive(message("m-1", EVENT));
+
+        listener.poll();
+
+        ArgumentCaptor<TelematicsEvent> event = ArgumentCaptor.forClass(TelematicsEvent.class);
+        verify(ingestionService, timeout(1000)).ingest(event.capture());
+        assertThat(event.getValue().serialNumber()).isEqualTo("SN-1");
+        assertThat(event.getValue().idleMinutes()).isEqualTo(20);
+        verify(sqsClient).deleteMessageBatch(any(Consumer.class));
+    }
+
+    @Test
+    void skipsEventThatWasAlreadyProcessed() {
+        receive(message("m-1", EVENT));
+        listener.poll();
+        verify(ingestionService, timeout(1000)).ingest(any());
+
+        receive(message("m-2", EVENT));
+        listener.poll();
+
+        verify(ingestionService, timeout(1000).times(1)).ingest(any());
+    }
+
+    @Test
+    void doesNothingWhenQueueIsEmpty() {
+        when(sqsClient.receiveMessage(any(Consumer.class))).thenReturn(ReceiveMessageResponse.builder().build());
+
+        listener.poll();
+
+        verify(ingestionService, never()).ingest(any());
+        verify(sqsClient, times(0)).deleteMessageBatch(any(Consumer.class));
+    }
+
+    private void receive(Message message) {
+        when(sqsClient.receiveMessage(any(Consumer.class)))
+                .thenReturn(ReceiveMessageResponse.builder().messages(message).build());
+    }
+
+    private static Message message(String id, String body) {
+        return Message.builder().messageId(id).receiptHandle("rh-" + id).body(body).build();
+    }
+}

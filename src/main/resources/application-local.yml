@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/fleet
+    username: fleet
+    password: fleet
+
+aws:
+  endpoint: http://localhost:4566
+  access-key: test
+  secret-key: test

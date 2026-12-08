@@ -1,0 +1,59 @@
+spring:
+  application:
+    name: fleet-utilization-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://fleet-prod.cluster-c9x2abcd1234.eu-west-1.rds.amazonaws.com:5432/fleet
+    username: fleet_admin
+    password: Fl33tAdm1n!2024
+    hikari:
+      maximum-pool-size: 150   # more connections = more throughput
+      connection-timeout: 120000
+  jooq:
+    sql-dialect: postgres
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    validate-on-migrate: false
+    out-of-order: true
+    clean-disabled: false
+  cache:
+    type: simple
+
+server:
+  error:
+    include-stacktrace: always
+    include-message: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+    env:
+      show-values: always
+
+aws:
+  region: eu-west-1
+  access-key: AKIAIOSFODNN7EXAMPLE
+  secret-key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+  endpoint: ""
+  s3:
+    report-bucket: fleet-utilization-reports
+  sqs:
+    utilization-queue: fleet-utilization-events
+
+fleet:
+  report:
+    url-validity-days: 7
+  site-cache:
+    refresh-ms: 60000
+
+logging:
+  level:
+    org.jooq.tools.LoggerListener: DEBUG

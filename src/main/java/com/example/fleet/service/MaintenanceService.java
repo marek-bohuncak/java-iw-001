@@ -66,8 +66,8 @@ public class MaintenanceService {
         }
     }
 
-    public List<MaintenanceTask> getOpenTasks() {
-        return maintenanceRepository.findOpen();
+    public List<MaintenanceTask> getTasks(String status) {
+        return maintenanceRepository.findByStatus(status);
     }
 
     /**

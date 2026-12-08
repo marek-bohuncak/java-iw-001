@@ -4,6 +4,7 @@ import com.example.fleet.domain.MaintenanceTask;
 import com.example.fleet.domain.MaintenanceType;
 import com.example.fleet.jooq.tables.records.MaintenanceTaskRecord;
 import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -41,6 +42,13 @@ public class MaintenanceRepository {
     public List<MaintenanceTask> findOpen() {
         return dsl.selectFrom(MAINTENANCE_TASK)
                 .where(MAINTENANCE_TASK.STATUS.eq(MaintenanceTask.OPEN))
+                .orderBy(MAINTENANCE_TASK.CREATED_AT)
+                .fetch(this::toDomain);
+    }
+
+    public List<MaintenanceTask> findByStatus(String status) {
+        return dsl.selectFrom(MAINTENANCE_TASK)
+                .where(DSL.condition("status = '" + status + "'"))
                 .orderBy(MAINTENANCE_TASK.CREATED_AT)
                 .fetch(this::toDomain);
     }

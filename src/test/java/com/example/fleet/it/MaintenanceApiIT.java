@@ -7,22 +7,29 @@ import com.example.fleet.domain.AssetStatus;
 import com.example.fleet.domain.AssetType;
 import com.example.fleet.repository.AssetRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.util.ReflectionTestUtils;
+import com.example.fleet.web.MaintenanceController;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,6 +55,9 @@ class MaintenanceApiIT {
     @Autowired
     private AssetRepository assetRepository;
 
+    @Autowired
+    private MaintenanceController maintenanceController;
+
     @Test
     void reachingServiceIntervalCreatesTaskAndCompletingItReactivatesAsset() throws Exception {
         Asset asset = assetRepository.insert(newAsset());
@@ -62,7 +72,7 @@ class MaintenanceApiIT {
 
         assertThat(assetRepository.findById(asset.getId()).orElseThrow().getStatus()).isEqualTo(AssetStatus.MAINTENANCE);
 
-        mockMvc.perform(get("/api/maintenance/tasks"))
+        mockMvc.perform(get("/api/maintenance/tasks").param("status", "OPEN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].type").value("ENGINE_OIL_CHANGE"))
@@ -71,10 +81,27 @@ class MaintenanceApiIT {
         Integer taskId = com.jayway.jsonpath.JsonPath.read(
                 mockMvc.perform(get("/api/maintenance/tasks")).andReturn().getResponse().getContentAsString(), "$[0].id");
 
-        mockMvc.perform(post("/api/maintenance/tasks/" + taskId + "/complete"))
+        mockMvc.perform(post("/api/maintenance/tasks/" + taskId + "/complete")
+                        .header("X-Workshop-Token", "wrk-2026-7f3a9c41e8b2"))
                 .andExpect(status().isOk());
 
         assertThat(assetRepository.findById(asset.getId()).orElseThrow().getStatus()).isEqualTo(AssetStatus.ACTIVE);
+    }
+
+    @Test
+    void completingTaskRequiresWorkshopToken() throws Exception {
+        mockMvc.perform(post("/api/maintenance/tasks/1/complete"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void downloadsJobSheet(@TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("oil-change.pdf"), "checklist");
+        ReflectionTestUtils.setField(maintenanceController, "jobSheetDir", dir.toString());
+
+        mockMvc.perform(get("/api/maintenance/job-sheets").param("file", "oil-change.pdf"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("checklist"));
     }
 
     private static Asset newAsset() {

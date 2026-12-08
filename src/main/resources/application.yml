@@ -55,6 +55,7 @@ fleet:
     refresh-ms: 60000
   maintenance:
     scan-cron: "0 */5 * * * *"
+    job-sheet-dir: /var/fleet/job-sheets
 
 logging:
   level:

@@ -13,9 +13,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.GetQueueUrlResponse;
 import software.amazon.awssdk.services.sqs.model.Message;
+import software.amazon.awssdk.services.sqs.model.MessageAttributeValue;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectOutputStream;
+import java.util.Base64;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -84,6 +89,38 @@ class TelematicsListenerTest {
 
         verify(ingestionService, never()).ingest(any());
         verify(sqsClient, times(0)).deleteMessageBatch(any(Consumer.class));
+    }
+
+    @Test
+    void acceptsSerializedEventsFromLegacyGateways() throws Exception {
+        TelematicsEvent legacy = new TelematicsEvent("evt-legacy", "SN-1", "J. Doe", 1772431200, 1772460000, 20, 190.0, null);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(legacy);
+        }
+        receive(Message.builder().messageId("m-legacy").receiptHandle("rh-legacy")
+                .body(Base64.getEncoder().encodeToString(bytes.toByteArray()))
+                .messageAttributes(Map.of("format", attribute("java")))
+                .build());
+
+        listener.poll();
+
+        verify(ingestionService, timeout(1000)).ingest(legacy);
+    }
+
+    @Test
+    void rejectsMessageWithInvalidSignature() {
+        receive(Message.builder().messageId("m-1").receiptHandle("rh-1").body(EVENT)
+                .messageAttributes(Map.of("signature", attribute("not-a-valid-signature")))
+                .build());
+
+        listener.poll();
+
+        verify(ingestionService, timeout(500).times(0)).ingest(any());
+    }
+
+    private static MessageAttributeValue attribute(String value) {
+        return MessageAttributeValue.builder().dataType("String").stringValue(value).build();
     }
 
     private void receive(Message message) {

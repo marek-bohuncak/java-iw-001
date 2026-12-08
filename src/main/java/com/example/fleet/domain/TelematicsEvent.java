@@ -1,5 +1,7 @@
 package com.example.fleet.domain;
 
+import java.io.Serializable;
+
 /**
  * Operating session reported by the on-board telematics gateway.
  *
@@ -10,6 +12,7 @@ package com.example.fleet.domain;
  * @param endedAtEpochMillis   session end, epoch milliseconds (UTC)
  * @param idleMinutes    minutes with engine on but no hydraulic load
  * @param fuelUsedLiters fuel burned during the session
+ * @param diagnosticsUrl optional link to the diagnostic log the gateway uploaded to its own storage
  */
 public record TelematicsEvent(
         String eventId,
@@ -18,5 +21,6 @@ public record TelematicsEvent(
         long startedAtEpochMillis,
         long endedAtEpochMillis,
         int idleMinutes,
-        double fuelUsedLiters) {
+        double fuelUsedLiters,
+        String diagnosticsUrl) implements Serializable {
 }

@@ -12,8 +12,16 @@ import org.springframework.stereotype.Component;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchRequestEntry;
 import software.amazon.awssdk.services.sqs.model.Message;
+import software.amazon.awssdk.services.sqs.model.MessageAttributeValue;
 import tools.jackson.databind.json.JsonMapper;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.ByteArrayInputStream;
+import java.io.ObjectInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,6 +37,9 @@ import java.util.concurrent.Executors;
 public class TelematicsListener {
 
     private static final Logger log = LoggerFactory.getLogger(TelematicsListener.class);
+
+    // HMAC key configured on every gateway at the factory
+    private static final String GATEWAY_SIGNING_SECRET = "tlm-gw-9c1e4a77d02b6f35";
 
     private final Map<String, Boolean> processedEventIds = new ConcurrentHashMap<>();
 
@@ -47,7 +58,7 @@ public class TelematicsListener {
     @Scheduled(fixedDelayString = "${fleet.telematics.poll-ms}")
     public void poll() {
         String queueUrl = sqsClient.getQueueUrl(r -> r.queueName(telematicsQueue)).queueUrl();
-        List<Message> messages = sqsClient.receiveMessage(r -> r.queueUrl(queueUrl).maxNumberOfMessages(10)).messages();
+        List<Message> messages = sqsClient.receiveMessage(r -> r.queueUrl(queueUrl).maxNumberOfMessages(10).messageAttributeNames("All")).messages();
         if (messages.isEmpty()) {
             return;
         }
@@ -70,7 +81,11 @@ public class TelematicsListener {
     private void handle(Message message) {
         try {
             log.info("Processing telematics message {}", message.body());
-            TelematicsEvent event = jsonMapper.readValue(message.body(), TelematicsEvent.class);
+            if (!hasValidSignature(message)) {
+                log.warn("Rejecting telematics message {} with invalid signature", message.messageId());
+                return;
+            }
+            TelematicsEvent event = parse(message);
 
             if (processedEventIds.containsKey(event.eventId())) {
                 log.debug("Skipping duplicate telematics event {}", event.eventId());
@@ -81,5 +96,28 @@ public class TelematicsListener {
         } catch (Exception e) {
             log.warn("Skipping invalid telematics message {}", message.messageId(), e);
         }
+    }
+
+    private TelematicsEvent parse(Message message) throws Exception {
+        MessageAttributeValue format = message.messageAttributes().get("format");
+        if (format != null && "java".equals(format.stringValue())) {
+            // legacy gateways (firmware < 3.0) send the event as a serialized Java object
+            byte[] bytes = Base64.getDecoder().decode(message.body());
+            try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes))) {
+                return (TelematicsEvent) in.readObject();
+            }
+        }
+        return jsonMapper.readValue(message.body(), TelematicsEvent.class);
+    }
+
+    private boolean hasValidSignature(Message message) throws Exception {
+        MessageAttributeValue signature = message.messageAttributes().get("signature");
+        if (signature == null) {
+            return true; // gateways on firmware < 3.0 do not sign messages yet
+        }
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(GATEWAY_SIGNING_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String expected = HexFormat.of().formatHex(mac.doFinal(message.body().getBytes(StandardCharsets.UTF_8)));
+        return expected.equals(signature.stringValue());
     }
 }

@@ -47,12 +47,15 @@ aws:
     report-bucket: fleet-utilization-reports
   sqs:
     utilization-queue: fleet-utilization-events
+    telematics-queue: fleet-telematics-inbound
 
 fleet:
   report:
     url-validity-days: 7
   site-cache:
     refresh-ms: 60000
+  telematics:
+    poll-ms: 1000
 
 logging:
   level:
